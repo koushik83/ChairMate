@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Office Seat Tracker</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            position: relative;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+        
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+        
+        .sync-status {
+            position: absolute;
+            top: 30px;
+            right: 30px;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: 600;
+            background: #22c55e;
+            color: white;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+        }
+        
+        .office-selector {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .office-selector label {
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .office-selector select {
+            padding: 10px 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            background: white;
+            cursor: pointer;
+            transition: border-color 0.3s;
+        }
+        
+        .office-selector select:hover {
+            border-color: #667eea;
+        }
+        
+        .office-selector select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .user-input {
+            margin-bottom: 30px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        
+        input[type="text"] {
+            flex: 1;
+            min-width: 200px;
+            padding: 12px 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        input[type="text"]:disabled {
+            background: #f5f5f5;
+            cursor: not-allowed;
+        }
+        
+        button {
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.3s;
+        }
+        
+        button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        #actionBtn.done-mode {
+            background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+        }
+        
+        .refresh-btn {
+            background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
+            padding: 12px 20px;
+        }
+        
+        .week-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+        
+        .day-card {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 20px;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+            cursor: default;
+            position: relative;
+        }
+        
+        .day-card.selectable {
+            cursor: pointer;
+        }
+        
+        .day-card.selectable:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            border-color: #e0e0e0;
+        }
+        
+        .day-card.selected {
+            background: #e8f4ff;
+            border-color: #667eea !important;
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.2);
+        }
+        
+        .selection-indicator {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #667eea;
+            color: white;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+        }
+        
+        .day-card.selected .selection-indicator {
+            display: flex;
+        }
+        
+        .day-header {
+            font-size: 1.2em;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 8px;
+        }
+        
+        .date {
+            font-size: 0.9em;
+            color: #666;
+            margin-bottom: 15px;
+        }
+        
+        .seat-counter {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 15px;
+            padding: 10px;
+            background: white;
+            border-radius: 10px;
+        }
+        
+        .seat-icon {
+            font-size: 1.5em;
+        }
+        
+        .seat-status {
+            font-weight: 600;
+            flex: 1;
+        }
+        
+        .available {
+            color: #22c55e;
+        }
+        
+        .warning {
+            color: #f59e0b;
+        }
+        
+        .full {
+            color: #ef4444;
+        }
+        
+        .attendees-list {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .attendee {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 12px;
+            background: white;
+            margin-bottom: 8px;
+            border-radius: 8px;
+            transition: all 0.2s;
+            animation: slideIn 0.3s ease;
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+        
+        .attendee:hover {
+            background: #e8f4ff;
+            transform: translateX(3px);
+        }
+        
+        .attendee-name {
+            font-weight: 500;
+            color: #333;
+        }
+        
+        .remove-btn {
+            background: #ef4444;
+            color: white;
+            border: none;
+            padding: 4px 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        
+        .remove-btn:hover {
+            background: #dc2626;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .legend {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            flex-wrap: wrap;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .legend-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .mode-indicator {
+            background: #fef3c7;
+            border: 2px solid #f59e0b;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 20px;
+            display: none;
+            animation: slideDown 0.3s ease;
+        }
+        
+        .mode-indicator.active {
+            display: block;
+        }
+        
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="sync-status" id="syncStatus">🟢 Live Sync</div>
+        
+        <h1>🏢 Office Seat Tracker</h1>
+        <p class="subtitle" id="subtitle">10 seats available per day - Click days to book multiple at once!</p>
+        
+        <div class="office-selector">
+            <label for="officeSelect">Select Office:</label>
+            <select id="officeSelect" onchange="switchOffice()">
+                <option value="delhi">Delhi Office</option>
+                <option value="copenhagen">Copenhagen Office - 2nd Floor</option>
+            </select>
+        </div>
+        
+        <div class="mode-indicator" id="modeIndicator">
+            <strong>📅 Selection Mode:</strong> Click on the days you want to book. Your selections are highlighted in blue.
+        </div>
+        
+        <div class="user-input">
+            <input type="text" id="userName" placeholder="Enter your name...">
+            <button onclick="toggleSelectMode()" id="actionBtn">Select Days</button>
+        </div>
+        
+        <div class="loading" id="loading" style="display:none;">
+            <div class="spinner"></div>
+            <p>Loading bookings...</p>
+        </div>
+        
+        <div class="week-container" id="weekContainer"></div>
+        
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-dot" style="background: #22c55e;"></div>
+                <span>Available (0-6 people)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-dot" style="background: #f59e0b;"></div>
+                <span>Getting Full (7-9 people)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-dot" style="background: #ef4444;"></div>
+                <span>Full (10 people)</span>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // JSONBin Configuration - Your credentials
+        const API_KEY = '$2a$10$CbTESUFzB0NYJ7c7gPUgz.IkiT46iOQvQ5.eb/IyDxQlHY5rF45.W';
+        const BIN_ID = '68959598f7e7a370d1f7108f';
+        const API_URL = `https://api.jsonbin.io/v3/b/${BIN_ID}`;
+        
+        let bookingsData = {};
+        let selectMode = false;
+        let currentUser = null;
+        let selectedDays = new Set();
+        let currentOffice = 'delhi'; // Track current office
+        
+        // Office configurations
+        const officeConfig = {
+            delhi: { seats: 10 },
+            copenhagen: { seats: 16 }
+        };
+        
+        // Switch between offices
+        function switchOffice() {
+            const officeSelect = document.getElementById('officeSelect');
+            currentOffice = officeSelect.value;
+            
+            // Update subtitle with correct seat count
+            const seats = officeConfig[currentOffice].seats;
+            document.getElementById('subtitle').textContent = `${seats} seats available per day - Click days to book multiple at once!`;
+            
+            // If in select mode, exit it first
+            if (selectMode) {
+                document.getElementById('actionBtn').click();
+            }
+            
+            // Clear selections and reload data
+            selectedDays.clear();
+            loadBookings();
+        }
+        
+        // Load bookings from JSONBin
+        async function loadBookings() {
+            try {
+                const response = await fetch(API_URL + '/latest', {
+                    headers: {
+                        'X-Access-Key': API_KEY
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    // Store data by office
+                    if (!data.record.delhi && !data.record.copenhagen) {
+                        // Old format - migrate to new format
+                        bookingsData = {
+                            delhi: data.record || {},
+                            copenhagen: {}
+                        };
+                        await saveBookings();
+                    } else {
+                        bookingsData = data.record;
+                    }
+                } else if (response.status === 404) {
+                    // First time - create initial data
+                    bookingsData = {
+                        delhi: {},
+                        copenhagen: {}
+                    };
+                    await saveBookings();
+                }
+            } catch (error) {
+                console.log('Connection error:', error);
+                // Continue anyway with empty data
+                bookingsData = {
+                    delhi: {},
+                    copenhagen: {}
+                };
+            }
+            
+            updateUI();
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('weekContainer').style.display = 'grid';
+        }
+        
+        // Save bookings to JSONBin
+        async function saveBookings() {
+            try {
+                await fetch(API_URL, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Access-Key': API_KEY
+                    },
+                    body: JSON.stringify(bookingsData)
+                });
+                document.getElementById('syncStatus').textContent = '🟢 Live Sync';
+            } catch (error) {
+                console.log('Save error:', error);
+                alert('Unable to save bookings. Please check your connection and try again.');
+            }
+        }
+        
+        // Toggle selection mode
+        function toggleSelectMode() {
+            const userName = document.getElementById('userName').value.trim();
+            const btn = document.getElementById('actionBtn');
+            const modeIndicator = document.getElementById('modeIndicator');
+            
+            if (!userName) {
+                alert('Please enter your name first!');
+                return;
+            }
+            
+            if (!selectMode) {
+                // Enter select mode
+                currentUser = userName;
+                selectMode = true;
+                selectedDays.clear();
+                btn.textContent = 'Done Selecting';
+                btn.className = 'done-mode';
+                document.getElementById('userName').disabled = true;
+                modeIndicator.className = 'mode-indicator active';
+                
+                // Make cards selectable
+                document.querySelectorAll('.day-card').forEach(card => {
+                    card.classList.add('selectable');
+                    const dateStr = card.dataset.date;
+                    const officeData = bookingsData[currentOffice] || {};
+                    
+                    // Pre-select days where user is already booked
+                    if (officeData[dateStr] && officeData[dateStr].includes(userName)) {
+                        card.classList.add('selected');
+                        selectedDays.add(dateStr);
+                    }
+                });
+            } else {
+                // Exit select mode and save
+                selectMode = false;
+                btn.textContent = 'Saving...';
+                btn.disabled = true;
+                
+                // Process all selections
+                saveSelections().then(() => {
+                    btn.textContent = 'Select Days';
+                    btn.className = '';
+                    btn.disabled = false;
+                    document.getElementById('userName').disabled = false;
+                    document.getElementById('userName').value = '';
+                    modeIndicator.className = 'mode-indicator';
+                    currentUser = null;
+                    selectedDays.clear();
+                    loadBookings(); // Refresh to show updates
+                });
+            }
+        }
+        
+        // Save all selections
+        async function saveSelections() {
+            const officeData = bookingsData[currentOffice] || {};
+            
+            // First, remove user from all days in current office
+            Object.keys(officeData).forEach(date => {
+                if (officeData[date]) {
+                    const index = officeData[date].indexOf(currentUser);
+                    if (index > -1) {
+                        officeData[date].splice(index, 1);
+                    }
+                }
+            });
+            
+            // Then add user to selected days
+            selectedDays.forEach(dateStr => {
+                if (!officeData[dateStr]) {
+                    officeData[dateStr] = [];
+                }
+                if (!officeData[dateStr].includes(currentUser)) {
+                    const maxSeats = officeConfig[currentOffice].seats;
+                    if (officeData[dateStr].length < maxSeats) {
+                        officeData[dateStr].push(currentUser);
+                    }
+                }
+            });
+            
+            bookingsData[currentOffice] = officeData;
+            await saveBookings();
+        }
+        
+        // Toggle day selection
+        function toggleDaySelection(dateStr, card) {
+            if (!selectMode) return;
+            
+            const officeData = bookingsData[currentOffice] || {};
+            
+            if (selectedDays.has(dateStr)) {
+                // Deselect
+                selectedDays.delete(dateStr);
+                card.classList.remove('selected');
+            } else {
+                // Check if day is full
+                const maxSeats = officeConfig[currentOffice].seats;
+                if (officeData[dateStr] && officeData[dateStr].length >= maxSeats && !officeData[dateStr].includes(currentUser)) {
+                    alert(`This day is already full! (${maxSeats}/${maxSeats} seats taken)`);
+                    return;
+                }
+                // Select
+                selectedDays.add(dateStr);
+                card.classList.add('selected');
+            }
+        }
+        
+        // Remove booking
+        async function removeBooking(date, name) {
+            if (confirm(`Remove ${name} from this day?`)) {
+                const officeData = bookingsData[currentOffice] || {};
+                if (officeData[date]) {
+                    const index = officeData[date].indexOf(name);
+                    if (index > -1) {
+                        officeData[date].splice(index, 1);
+                        bookingsData[currentOffice] = officeData;
+                        await saveBookings();
+                        updateUI();
+                    }
+                }
+            }
+        }
+        
+        // Update UI
+        function updateUI() {
+            const container = document.getElementById('weekContainer');
+            container.innerHTML = '';
+            
+            const officeData = bookingsData[currentOffice] || {};
+            const today = new Date();
+            const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            
+            for (let i = 0; i < 14; i++) {
+                const date = new Date(today);
+                date.setDate(today.getDate() + i);
+                
+                // Skip weekends
+                if (date.getDay() === 0 || date.getDay() === 6) continue;
+                
+                const dateStr = date.toISOString().split('T')[0];
+                const bookings = officeData[dateStr] || [];
+                
+                const div = document.createElement('div');
+                div.className = 'day-card';
+                div.dataset.date = dateStr;
+                
+                const seatsLeft = 10 - bookings.length;
+                let statusClass = 'available';
+                let statusEmoji = '✅';
+                
+                if (bookings.length >= 10) {
+                    statusClass = 'full';
+                    statusEmoji = '🚫';
+                } else if (bookings.length >= 7) {
+                    statusClass = 'warning';
+                    statusEmoji = '⚠️';
+                }
+                
+                const isToday = date.toDateString() === new Date().toDateString();
+                const dayLabel = isToday ? 'Today' : dayNames[date.getDay()];
+                
+                div.innerHTML = `
+                    <div class="selection-indicator">✓</div>
+                    <div class="day-header">${dayLabel}</div>
+                    <div class="date">${monthNames[date.getMonth()]} ${date.getDate()}</div>
+                    <div class="seat-counter">
+                        <span class="seat-icon">${statusEmoji}</span>
+                        <span class="seat-status ${statusClass}">
+                            ${bookings.length}/10 seats
+                        </span>
+                    </div>
+                    <div class="attendees-list">
+                        ${bookings.map(name => `
+                            <div class="attendee">
+                                <span class="attendee-name">${name}</span>
+                                <button class="remove-btn" onclick="removeBooking('${dateStr}', '${name}')">×</button>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+                
+                // Add click handler
+                div.onclick = function() {
+                    toggleDaySelection(dateStr, div);
+                };
+                
+                container.appendChild(div);
+            }
+        }
+        
+        // Auto-refresh every 30 seconds
+        setInterval(() => {
+            if (!selectMode) {
+                loadBookings();
+            }
+        }, 30000);
+        
+        // Initialize on load
+        loadBookings();
+    </script>
+</body>
+</html>
